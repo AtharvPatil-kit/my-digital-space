@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import "./our-space.css";
 
 export default function OurSpace({ initiallyUnlocked }: { initiallyUnlocked: boolean }) {
@@ -11,6 +11,8 @@ export default function OurSpace({ initiallyUnlocked }: { initiallyUnlocked: boo
   const [answerState, setAnswerState] = useState<"idle" | "sending" | "saved">("idle");
   const [answering, setAnswering] = useState<"YES" | "NO" | null>(null);
   const [responseError, setResponseError] = useState("");
+
+  useEffect(() => { fetch("/api/our-space/track", { method: "POST" }).catch(() => {}); }, []);
 
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
