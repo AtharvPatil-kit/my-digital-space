@@ -14,23 +14,24 @@ Set these for the `feat/our-space-letter` Preview deployment first:
 
 Generate a session secret with: `openssl rand -hex 32`.
 
-Do not overwrite the existing app's `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; this feature uses its own environment variable names.
+Do not overwrite the existing app's Supabase environment variables; this feature uses its own environment variable names.
 
 ## Database
 
-Apply both migrations in `supabase/migrations` to the dedicated `our-space` project:
+Apply these migrations to the dedicated `our-space` project:
 
-- `202612140001_our_space_responses.sql`
+- `202612140001_our_space_responses.sql` (legacy single-response table; retained for existing data)
 - `202612140002_our_space_visitor_analytics.sql`
+- `202612140003_our_space_submissions.sql` (required for the new unlimited submissions and feelings form)
 
-Both tables have RLS enabled and no browser-accessible policies. The visitor tracking function and response storage are only accessible with the server-side service-role key.
+The new submissions table stores every YES/NO answer and every feelings message as a separate record. It accepts repeat submissions and allows a feelings-only message. RLS is enabled with no browser-accessible policies; only server-side code using the service-role key can read or write it.
 
 ## Routes
 
-- `/our-space` — private letter and the one YES/NO question, gated by the entry code.
+- `/our-space` — private letter, YES/NO response, and feelings text box. The entry password is requested every time the page is opened or refreshed.
 - `/our-space/owner` — owner-only dashboard, protected by a separate password.
 - `/our-space/responses` — redirects to the owner dashboard.
 
-The owner dashboard shows unique anonymous browser IDs and total opens, plus the submitted answer. It does not store names, emails, IP addresses, referrers or device details. Unique browsers are not necessarily unique people, and the counter measures page opens, not whether the letter was read.
+The owner dashboard shows anonymous browser IDs, total opens, and the latest 100 submissions. It does not store names, emails, IP addresses, referrers or device details. Unique browsers are not necessarily unique people, and the counter measures page opens, not whether the letter was read.
 
-Access sessions are signed, HttpOnly, SameSite=Strict cookies. The visitor ID is a random HttpOnly cookie scoped to `/our-space`.
+Access sessions are signed, HttpOnly cookies. The visitor ID is a random HttpOnly cookie scoped to `/our-space`.
