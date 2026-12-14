@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import OwnerLogin from "./owner-login";
 import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { OUR_SPACE_OWNER_COOKIE, verifyOurSpaceOwnerSession } from "@/lib/our-space-auth";
@@ -9,19 +10,10 @@ export const metadata = { title: "Private dashboard", robots: { index: false, fo
 export default async function OurSpaceOwnerPage() {
   const cookieStore = await cookies();
   if (!verifyOurSpaceOwnerSession(cookieStore.get(OUR_SPACE_OWNER_COOKIE)?.value)) {
-    return <main style={{ minHeight: "100vh", background: "#171614", color: "#f1e9df", display: "grid", placeItems: "center", padding: 24 }}>
-      <form action="/api/our-space/owner-unlock" method="post" style={{ width: "min(100%, 380px)", display: "grid", gap: 16 }}>
-        <p style={{ color: "#b89a75", letterSpacing: ".18em", fontSize: 11 }}>PRIVATE · OWNER ONLY</p>
-        <h1 style={{ fontFamily: "Georgia,serif", fontWeight: 400 }}>Your dashboard</h1>
-        <label htmlFor="owner-password">Dashboard password</label>
-        <input id="owner-password" name="password" type="password" inputMode="numeric" autoComplete="current-password" required style={{ padding: 14, background: "#25221e", color: "#fff", border: "1px solid #66543d" }} />
-        <p style={{ color: "#b6a99b", fontSize: 12 }}>Use the private dashboard code you chose.</p>
-      </form>
-      <script dangerouslySetInnerHTML={{__html: `document.querySelector("form")?.addEventListener("submit", async e => { e.preventDefault(); const password = new FormData(e.currentTarget).get("password"); const r = await fetch("/api/our-space/owner-unlock", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({password})}); const d = await r.json(); if(r.ok) location.reload(); else alert(d.error || "Could not unlock."); });`}} />
-    </main>;
+    return <OwnerLogin />;
   }
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.OUR_SPACE_SUPABASE_URL;
+  const serviceKey = process.env.OUR_SPACE_SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return <main style={{padding:40}}>Dashboard storage is not configured yet. Add the server-only Supabase service role key in Vercel.</main>;
   const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
   const [{ count, error: uniqueError }, { data, error: visitsError }, { data: response }] = await Promise.all([
