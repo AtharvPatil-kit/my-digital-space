@@ -5,8 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = process.env.OUR_SPACE_SUPABASE_URL;
+  const serviceKey = process.env.OUR_SPACE_SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return NextResponse.json({ error: "Tracking unavailable." }, { status: 503 });
   const existing = request.cookies.get("our-space-visitor")?.value;
   const visitorId = existing && /^[0-9a-f-]{36}$/i.test(existing) ? existing : randomUUID();
