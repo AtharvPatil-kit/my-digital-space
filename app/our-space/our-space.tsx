@@ -8,8 +8,10 @@ export default function OurSpace({ initiallyUnlocked }: { initiallyUnlocked: boo
   const [password, setPassword] = useState("");
   const [unlockError, setUnlockError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [answerState, setAnswerState] = useState<"idle" | "sending" | "saved">("idle");
-  const [answering, setAnswering] = useState<"YES" | "NO" | null>(null);
+  const [answerBusy, setAnswerBusy] = useState(false);
+  const [feelingsBusy, setFeelingsBusy] = useState(false);
+  const [feelings, setFeelings] = useState("");
+  const [responseMessage, setResponseMessage] = useState("");
   const [responseError, setResponseError] = useState("");
 
   useEffect(() => { fetch("/api/our-space/track", { method: "POST" }).catch(() => {}); }, []);
@@ -34,24 +36,37 @@ export default function OurSpace({ initiallyUnlocked }: { initiallyUnlocked: boo
     }
   }
 
-  async function submitAnswer(answer: "YES" | "NO") {
-    if (answerState !== "idle") return;
-    setAnswering(answer);
-    setAnswerState("sending");
+  async function sendSubmission(payload: { answer?: "YES" | "NO"; feelings?: string }) {
     setResponseError("");
+    setResponseMessage("");
     try {
       const response = await fetch("/api/our-space/respond", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answer }),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Your answer could not be saved.");
-      setAnswerState("saved");
+      if (!response.ok) throw new Error(data.error || "Your message could not be saved.");
+      setResponseMessage("Your message has been received. You can send another response anytime.");
+      if (payload.feelings !== undefined) setFeelings("");
     } catch (error) {
-      setAnswerState("idle");
       setResponseError(error instanceof Error ? error.message : "Something went wrong.");
     }
+  }
+
+  async function submitFeelings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!feelings.trim() || feelingsBusy) return;
+    setFeelingsBusy(true);
+    await sendSubmission({ feelings });
+    setFeelingsBusy(false);
+  }
+
+  async function submitAnswer(answer: "YES" | "NO") {
+    if (answerBusy) return;
+    setAnswerBusy(true);
+    await sendSubmission({ answer });
+    setAnswerBusy(false);
   }
 
   return (
@@ -107,23 +122,35 @@ export default function OurSpace({ initiallyUnlocked }: { initiallyUnlocked: boo
           <section className="question-section" aria-labelledby="final-question">
             <p className="eyebrow">ONE LAST QUESTION</p>
             <h2 id="final-question">Would you like us to talk again, just once, honestly?</h2>
-            {answerState === "saved" ? (
-              <div className="response-thanks" role="status"><span className="thanks-line" /><p>Your answer has been received.</p><span className="thanks-line" /></div>
-            ) : (
-              <>
-                <div className="answer-actions">
-                  <button type="button" className="answer-yes" onClick={() => submitAnswer("YES")} disabled={answerState === "sending"}>
-                    {answerState === "sending" && answering === "YES" ? "Sending…" : "YES"}
-                  </button>
-                  <button type="button" className="answer-no" onClick={() => submitAnswer("NO")} disabled={answerState === "sending"}>
-                    {answerState === "sending" && answering === "NO" ? "Sending…" : "NO"}
-                  </button>
-                </div>
-                <p className="answer-note">Whichever you choose, I&apos;ll respect it.</p>
-                {responseError && <p className="form-error response-error" role="alert">{responseError}</p>}
-              </>
-            )}
+            <div className="answer-actions">
+              <button type="button" className="answer-yes" onClick={() => submitAnswer("YES")} disabled={answerBusy}>
+                {answerBusy ? "Sending…" : "YES"}
+              </button>
+              <button type="button" className="answer-no" onClick={() => submitAnswer("NO")} disabled={answerBusy}>
+                {answerBusy ? "Sending…" : "NO"}
+              </button>
+            </div>
+            <p className="answer-note">Whichever you choose, I&apos;ll respect it. You can change your answer anytime.</p>
           </section>
+          <section className="feelings-section" aria-labelledby="feelings-title">
+            <p className="eyebrow">YOUR SIDE MATTERS TOO</p>
+            <h2 id="feelings-title">Would you like to tell me how you feel?</h2>
+            <p className="feelings-intro">You can write whatever is on your mind. There is no pressure to say anything you don&apos;t want to.</p>
+            <form onSubmit={submitFeelings}>
+              <label className="sr-only" htmlFor="her-feelings">Write your feelings</label>
+              <textarea id="her-feelings" value={feelings} maxLength={5000}
+                onChange={(event) => setFeelings(event.target.value)}
+                placeholder="Take your time. I’m listening…" rows={7} />
+              <div className="feelings-submit-row">
+                <span>{feelings.length}/5000</span>
+                <button type="submit" disabled={feelingsBusy || !feelings.trim()}>
+                  {feelingsBusy ? "Sending…" : "Send my feelings"}
+                </button>
+              </div>
+            </form>
+          </section>
+          {responseMessage && <p className="submission-status" role="status">{responseMessage}</p>}
+          {responseError && <p className="form-error response-error" role="alert">{responseError}</p>}
           <footer className="letter-footer">MADE WITH CARE <span>·</span> JUST BETWEEN US</footer>
         </article>
       )}
