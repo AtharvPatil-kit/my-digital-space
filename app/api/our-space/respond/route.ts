@@ -9,14 +9,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Please unlock the letter first." }, { status: 401 });
   }
 
-  let body: { answer?: unknown };
+  let body: { answer?: unknown; feelings?: unknown };
   try {
     body = await request.json();
   } catch {
+    return NextResponse.json({ error: "Write a message or choose YES or NO." }, { status: 400 });
+  }
+
+  const answer = body.answer === undefined ? null : body.answer;
+  const feelings = typeof body.feelings === "string" ? body.feelings.trim() : "";
+  if (answer !== null && answer !== "YES" && answer !== "NO") {
     return NextResponse.json({ error: "Choose YES or NO." }, { status: 400 });
   }
-  if (body.answer !== "YES" && body.answer !== "NO") {
-    return NextResponse.json({ error: "Choose YES or NO." }, { status: 400 });
+  if (feelings.length > 5000) {
+    return NextResponse.json({ error: "Please keep your message under 5,000 characters." }, { status: 400 });
+  }
+  if (answer === null && !feelings) {
+    return NextResponse.json({ error: "Write something or choose YES or NO before sending." }, { status: 400 });
   }
 
   const url = process.env.OUR_SPACE_SUPABASE_URL;
@@ -28,17 +37,14 @@ export async function POST(request: NextRequest) {
   const supabase = createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const { error } = await supabase.from("our_space_responses").insert({
-    id: 1,
-    answer: body.answer,
+  const { error } = await supabase.from("our_space_submissions").insert({
+    answer,
+    feelings: feelings || null,
   });
 
-  if (error?.code === "23505") {
-    return NextResponse.json({ error: "A response has already been sent." }, { status: 409 });
-  }
   if (error) {
-    console.error("Our Space response insert failed:", error.message);
-    return NextResponse.json({ error: "Your response couldn't be saved. Please try again later." }, { status: 500 });
+    console.error("Our Space submission insert failed:", error.message);
+    return NextResponse.json({ error: "Your message couldn't be saved. Please try again later." }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }
